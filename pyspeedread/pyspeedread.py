@@ -3,6 +3,8 @@ import sys
 import time
 import re
 import argparse
+import tkinter as tk
+from tkinter import filedialog, simpledialog
 
 # -----------------------------
 # Config
@@ -16,14 +18,46 @@ UI_FONT_SIZE = 20
 FONT_NAME = None  # default system font
 
 # -----------------------------
+# Dialog (NEW)
+# -----------------------------
+def get_user_config():
+    root = tk.Tk()
+    root.withdraw()  # Hide main window
+
+    # File picker
+    file_path = filedialog.askopenfilename(
+        title="Select text file",
+        filetypes=[("Text files", "*.txt"), ("All files", "*.*")]
+    )
+
+    if not file_path:
+        print("No file selected. Exiting.")
+        sys.exit()
+
+    # WPM input
+    wpm = simpledialog.askinteger(
+        "Set WPM",
+        "Enter starting WPM:",
+        initialvalue=300,
+        minvalue=50,
+        maxvalue=2000
+    )
+
+    if wpm is None:
+        print("No WPM set. Exiting.")
+        sys.exit()
+
+    root.destroy()
+    return file_path, wpm
+
+
+# -----------------------------
 # Helpers
 # -----------------------------
-
 def load_words(path):
     with open(path, 'r', encoding='utf-8') as f:
         text = f.read()
 
-    # Split words but keep punctuation attached to the preceding word
     tokens = re.findall(r"\w+[.,;:!?]?", text)
     return tokens
 
@@ -45,19 +79,16 @@ def get_anchor_index(word):
 def get_delay(word, wpm, prev_word=None):
     base = 60.0 / wpm
 
-    # Increase delay if word ends with punctuation
     if word[-1] in {'.', '!', '?'}:
-        return base * 2.6  # treat as two words
+        return base * 2.6
     if word[-1] == ',':
         return base * 1.8
     if word[-1] in {';', ':'}:
         return base * 2.0
 
-    # Slightly longer after sentence ending
     if prev_word and prev_word[-1] in {'.', '!', '?'}:
         return base * 1.3
 
-    # Long words
     if len(word) > 8:
         return base * 1.2
 
@@ -75,7 +106,6 @@ def render_word(surface, font, word):
     anchor_surf = font.render(anchor, True, ANCHOR_COLOR)
     post_surf = font.render(post, True, TEXT_COLOR)
 
-    # Fixed anchor position (center)
     anchor_x = WIDTH // 2
     y = (HEIGHT - font.get_height()) // 2
 
@@ -101,7 +131,6 @@ def render_ui(surface, ui_font, wpm, index, total, paused):
 # -----------------------------
 # Main loop
 # -----------------------------
-
 def main(file_path, start_wpm):
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -157,13 +186,19 @@ def main(file_path, start_wpm):
 
 
 # -----------------------------
-# CLI entry
+# Entry point
 # -----------------------------
-
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="PySpeedRead - fast word reader")
-    parser.add_argument("file", help="Path to text file")
-    parser.add_argument("--wpm", type=int, default=300, help="Starting words per minute")
+    parser.add_argument("--file", help="Path to text file")
+    parser.add_argument("--wpm", type=int, help="Starting words per minute")
 
     args = parser.parse_args()
-    main(args.file, args.wpm)
+
+    if args.file and args.wpm:
+        file_path = args.file
+        wpm = args.wpm
+    else:
+        file_path, wpm = get_user_config()
+
+    main(file_path, wpm)
